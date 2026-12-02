@@ -1,0 +1,2020 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KâğıtKod 3D Macera Stüdyosu (Adaptif)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(145deg, #e0f2fe 0%, #bae6fd 50%, #cbd5e1 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background 0.6s ease;
+        }
+        h1, h2, h3, .game-font {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Yumuşak Gölgeli 3D Oyun Butonu Efekti */
+        .btn-3d {
+            transition: all 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 4px 0 rgba(15, 23, 42, 0.18);
+        }
+        .btn-3d:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 0 rgba(15, 23, 42, 0.2);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.18);
+        }
+        h1, h2, h3, .game-font {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* 3D Oyun Butonu Efekti */
+        .btn-3d {
+            transition: all 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.28);
+        }
+        .btn-3d:hover {
+            transform: translateY(-2px) scale(1.01);
+            box-shadow: 0 7px 0 rgba(0, 0, 0, 0.28);
+        }
+        .btn-3d:active {
+            transform: translateY(4px) scale(0.98);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+        }
+
+        /* Sabit Kameralı 3D Sahne Alanı */
+        #three-container {
+            width: 100%;
+            height: 100%;
+            min-height: 360px;
+            cursor: grab;
+        }
+        #three-container:active {
+            cursor: grabbing;
+        }
+        #three-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            border-radius: 1.25rem;
+        }
+
+        /* Çarpma / Hata Titreme Animasyonu */
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shakeError 0.4s ease-in-out;
+        }
+    </style>
+</head>
+<body class="p-3 md:p-5 relative select-none text-slate-800">
+    <div class="max-w-7xl mx-auto relative z-10">
+        <!-- Üst Oyun Barı (HUD) -->
+        <header class="mb-4 bg-white/90 backdrop-blur-md p-3.5 md:p-4 rounded-3xl shadow-sm border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-stone-100 to-amber-100 flex items-center justify-center text-2xl shadow-sm border border-stone-200">
+                    🏝️
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">KâğıtKod 3D Macera</h1>
+                        <span class="px-2.5 py-0.5 text-xs font-extrabold bg-emerald-700 text-white rounded-full">Görev #<span id="mission-num">1</span></span>
+                        <span id="difficulty-badge" class="px-2.5 py-0.5 text-xs font-extrabold bg-slate-700 text-white rounded-full">Zorluk: 1/10</span>
+                    </div>
+                    <p id="level-goal-text" class="text-xs md:text-sm font-semibold text-slate-500">Görev: Engelleri aş ve 3D ödüle ulaşıp topla!</p>
+                </div>
+            </div>
+
+            <!-- Yıldız Skor ve Bölüm Seçici -->
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-1 bg-amber-50/90 px-3.5 py-2 rounded-2xl border border-amber-200/80">
+                    <span class="text-xl opacity-30 transition-opacity" id="star-1">⭐</span>
+                    <span class="text-xl opacity-30 transition-opacity" id="star-2">⭐</span>
+                    <span class="text-xl opacity-30 transition-opacity" id="star-3">⭐</span>
+                    <span class="ml-1.5 text-sm font-extrabold text-amber-900"><span id="score-val">0</span> Puan</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="prevLevel()" class="btn-3d px-3.5 py-2.5 rounded-2xl bg-slate-600 hover:bg-slate-700 text-white font-bold text-sm border border-slate-500">
+                        ⬅ Önceki
+                    </button>
+                    <button onclick="generateNextAdaptiveLevel(true)" class="btn-3d px-3.5 py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm border border-sky-500">
+                        Yeni Görev Üret ➔
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <!-- SOL PANEL: 3D Kahraman Seçimi & Adaptif Durum -->
+            <div class="lg:col-span-4 bg-white/90 backdrop-blur-md p-4 rounded-3xl shadow-sm border border-slate-200/80 flex flex-col justify-between gap-3">
+                <div>
+                    <h2 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+                        <span>🐾</span> 3D Kahramanını Seç
+                    </h2>
+                    <div id="character-list" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2.5"></div>
+                </div>
+
+                <!-- Adaptif Zorluk Analiz Kutusu -->
+                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-800 space-y-1.5">
+                    <div class="flex items-center justify-between font-extrabold">
+                        <span>🧠 Akıllı Seviye Motoru</span>
+                        <span id="adaptive-trend" class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 text-[11px]">Başlangıç</span>
+                    </div>
+                    <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                        <div id="difficulty-bar" class="bg-teal-600 h-full transition-all duration-300" style="width: 10%"></div>
+                    </div>
+                    <p id="adaptive-desc" class="text-[11px] font-semibold text-slate-600">
+                        Başarılı olursan engeller ve dönüşler artar; zorlanırsan sana özel pekiştirici harita hazırlanır.
+                    </p>
+                </div>
+
+                <!-- Klavye Kısayolları Bilgisi -->
+                <div class="p-3 rounded-2xl bg-sky-50/70 border border-sky-100 text-xs text-slate-700 font-semibold space-y-1">
+                    <div class="font-extrabold text-slate-800">⌨️ Bilgisayar Klavye Kısayolları:</div>
+                    <div>• <kbd class="px-1.5 py-0.5 bg-white rounded border border-slate-300 font-bold">↑</kbd> İleri Git &nbsp;|&nbsp; <kbd class="px-1.5 py-0.5 bg-white rounded border border-slate-300 font-bold">←</kbd> / <kbd class="px-1.5 py-0.5 bg-white rounded border border-slate-300 font-bold">→</kbd> Dön</div>
+                    <div>• <kbd class="px-1.5 py-0.5 bg-white rounded border border-slate-300 font-bold">Boşluk</kbd> Ödülü Al &nbsp;|&nbsp; <kbd class="px-1.5 py-0.5 bg-white rounded border border-slate-300 font-bold">R</kbd> Sıfırla</div>
+                </div>
+            </div>
+
+            <!-- SAĞ / ANA PANEL: 3D Oyun Dünyası + Komut Sembolleri -->
+            <div id="main-stage-panel" class="lg:col-span-8 bg-slate-800/90 p-3.5 md:p-5 rounded-3xl shadow-md border border-slate-300/60 flex flex-col justify-between transition-colors duration-500">
+                <div class="flex items-center justify-between mb-2.5 px-1 text-white">
+                    <span id="theme-world-badge" class="font-bold text-xs md:text-sm flex items-center gap-1.5 bg-white/15 px-3 py-1 rounded-full">
+                        🌍 Tropik Macera Adası (4x4)
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <span id="direction-indicator" class="font-bold text-xs bg-amber-100 text-amber-900 px-3 py-1 rounded-full shadow-sm">
+                            Yön: Kuzey (↑)
+                        </span>
+                        <button onclick="resetSimulation()" class="text-xs font-extrabold bg-white/15 hover:bg-white/25 text-white px-3 py-1 rounded-full transition">
+                            🔄 Sahneyi Sıfırla
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3D Sahne Çerçevesi -->
+                <div id="stage-frame" class="w-full h-[340px] md:h-[400px] rounded-2xl overflow-hidden shadow-inner border border-white/25 bg-slate-200 relative">
+                    <div id="three-container"></div>
+                    <!-- Bölüm Sonu Durum Yazısı -->
+                    <div id="status-overlay" class="hidden absolute inset-0 bg-slate-900/55 backdrop-blur-[2px] flex items-center justify-center p-4 z-20">
+                        <div id="status-banner" class="px-6 py-5 rounded-3xl border-4 shadow-2xl text-center max-w-md">
+                            <div id="status-banner-title" class="game-font text-2xl md:text-3xl font-bold tracking-wide"></div>
+                            <div id="status-banner-sub" class="text-xs md:text-sm font-extrabold mt-1.5"></div>
+                            <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4">
+                                <button id="retry-btn" onclick="resetSimulation()" class="hidden btn-3d px-5 py-2.5 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 font-extrabold text-sm border-2 border-rose-200 shadow-lg cursor-pointer">
+                                    🔄 Aynı Haritayı Dene
+                                </button>
+                                <button id="easier-level-btn" onclick="adaptAfterFailure()" class="hidden btn-3d px-5 py-2.5 rounded-2xl bg-amber-300 text-amber-950 hover:bg-amber-200 font-extrabold text-sm border-2 border-amber-100 shadow-lg cursor-pointer">
+                                    🌱 Seviyeme Uygun Yeni Harita
+                                </button>
+                                <button id="next-level-modal-btn" onclick="adaptAfterSuccess()" class="hidden btn-3d px-6 py-2.5 rounded-2xl bg-white text-emerald-700 hover:bg-emerald-50 font-extrabold text-sm md:text-base border-2 border-emerald-200 shadow-lg cursor-pointer">
+                                    🚀 Yeni Seviye Görevi ➔
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Canlı Rehber Mesaj Balonu -->
+                <div id="feedback-box" class="mt-3 p-2.5 rounded-2xl bg-white/95 border border-slate-200 text-center text-sm font-bold text-slate-700 shadow-sm transition-all">
+                    Aşağıdaki sembolleri 4x4 kâğıdına çiz (veya tıklayarak doğrudan test et)!
+                </div>
+
+                <!-- ALT KISIM: Komut Sembolleri -->
+                <div class="mt-3 bg-white/95 backdrop-blur-md p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-2.5 px-1">
+                        <span class="text-xs md:text-sm font-extrabold text-slate-700 flex items-center gap-1.5">
+                            ✏️ Öğrencilerin 4x4 Kâğıda Çizeceği Komut Sembolleri
+                        </span>
+                        <span class="text-[11px] font-bold text-slate-500">En Kısa Yol: <strong id="optimal-steps-hint" class="text-teal-700">-</strong> adım</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <button id="btn-cmd-MOVE" onclick="handleCommandInput('MOVE')" class="btn-3d relative flex flex-col items-center justify-center p-2.5 rounded-2xl bg-[#2b6cb0] hover:bg-[#2c5282] text-white font-extrabold border border-sky-300/40">
+                            <span id="tick-MOVE" class="hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-200 text-slate-900 text-[10px] font-black flex items-center justify-center shadow">✓</span>
+                            <span class="text-3xl leading-none mb-1">↑</span>
+                            <span class="text-xs">İleri Git (Mavi)</span>
+                        </button>
+                        <button id="btn-cmd-LEFT" onclick="handleCommandInput('LEFT')" class="btn-3d relative flex flex-col items-center justify-center p-2.5 rounded-2xl bg-[#553c9a] hover:bg-[#44337a] text-white font-extrabold border border-purple-300/40">
+                            <span id="tick-LEFT" class="hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-200 text-slate-900 text-[10px] font-black flex items-center justify-center shadow">✓</span>
+                            <span class="text-3xl leading-none mb-1">↺</span>
+                            <span class="text-xs">Sola Dön (Mor)</span>
+                        </button>
+                        <button id="btn-cmd-RIGHT" onclick="handleCommandInput('RIGHT')" class="btn-3d relative flex flex-col items-center justify-center p-2.5 rounded-2xl bg-[#2f855a] hover:bg-[#276749] text-white font-extrabold border border-emerald-300/40">
+                            <span id="tick-RIGHT" class="hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-white text-emerald-900 text-[10px] font-black flex items-center justify-center shadow">✓</span>
+                            <span class="text-3xl leading-none mb-1">↻</span>
+                            <span class="text-xs">Sağa Dön (Yeşil)</span>
+                        </button>
+                        <button id="btn-cmd-COLLECT" onclick="handleCommandInput('COLLECT')" class="btn-3d relative flex flex-col items-center justify-center p-2.5 rounded-2xl bg-[#c53030] hover:bg-[#9b2c2c] text-white font-extrabold border border-rose-300/40">
+                            <span id="tick-COLLECT" class="hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-200 text-slate-900 text-[10px] font-black flex items-center justify-center shadow">✓</span>
+                            <span id="collect-btn-icon" class="text-3xl leading-none mb-1">🦴</span>
+                            <span id="collect-btn-label" class="text-xs">Kemiği Al (Kırmızı)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Çevrimdışı Oyun Ses Efektleri (Web Audio API)
+        const AudioEngine = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+            },
+            playTone(freq, type, duration, delay = 0) {
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+                    gain.gain.setValueAtTime(0.12, this.ctx.currentTime + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(this.ctx.currentTime + delay);
+                    osc.stop(this.ctx.currentTime + delay + duration);
+                } catch (e) {}
+            },
+            step() { this.playTone(340, 'sine', 0.12); },
+            turn() { this.playTone(460, 'triangle', 0.1); },
+            error() {
+                this.playTone(180, 'sawtooth', 0.18, 0);
+                this.playTone(140, 'sawtooth', 0.22, 0.12);
+            },
+            win() {
+                this.playTone(523.25, 'triangle', 0.15, 0);
+                this.playTone(659.25, 'triangle', 0.15, 0.12);
+                this.playTone(783.99, 'triangle', 0.25, 0.24);
+                this.playTone(1046.5, 'sine', 0.35, 0.38);
+            }
+        };
+
+        // Karakter Meta Verileri (Göz Dostu, Sofistike Pastel-Doğa Renk Paletleri)
+        const CHARACTERS = [
+            {
+                id: 'dog',
+                name: 'Çomar',
+                role: '3D Çoban Köpeği',
+                emoji: '🐶',
+                rewardEmoji: '🦴',
+                rewardName: 'Kemiği',
+                color: 'bg-amber-50 border-amber-200',
+                themeName: 'Ege Sahil Kasabası',
+                uiBg: 'linear-gradient(145deg, #e6f0f5 0%, #d4e4ed 50%, #cbd5e1 100%)',
+                panelClass: 'lg:col-span-8 bg-[#233947]/95 p-3.5 md:p-5 rounded-3xl shadow-md border border-slate-300/60 flex flex-col justify-between transition-colors duration-500',
+                theme: {
+                    sky: 0xa8c8dc,
+                    fog: 0xd8e8f2,
+                    ocean: 0x3b7a96,
+                    foam: 0xe6f2f8,
+                    sand: 0xe5d4b3,
+                    border: 0x7d6248,
+                    grout: 0xc2b296,
+                    tileEven: 0x82a866,
+                    tileOdd: 0x678c4e,
+                    tileGlow: 0xfde68a,
+                    rockColor: 0x6b7b8c,
+                    crystalColor: 0x93c5fd,
+                    treeLeaf1: 0x3e6b4c,
+                    treeLeaf2: 0x578766,
+                    treeLeaf3: 0x75a383,
+                    particleColor: 0xfef3c7,
+                    archColor: 0xd97706,
+                    decorType: 'palm'
+                }
+            },
+            {
+                id: 'turtle',
+                name: 'Tosbik',
+                role: '3D Kâşif Kaplumbağa',
+                emoji: '🐢',
+                rewardEmoji: '🍓',
+                rewardName: 'Çileği',
+                color: 'bg-emerald-50 border-emerald-200',
+                themeName: 'Sisli Sedir Ormanı',
+                uiBg: 'linear-gradient(145deg, #e4efe9 0%, #cfe3d8 50%, #cbd5e1 100%)',
+                panelClass: 'lg:col-span-8 bg-[#223d33]/95 p-3.5 md:p-5 rounded-3xl shadow-md border border-emerald-200/60 flex flex-col justify-between transition-colors duration-500',
+                theme: {
+                    sky: 0xb2d3c2,
+                    fog: 0xdcece3,
+                    ocean: 0x366e68,
+                    foam: 0xd5ece8,
+                    sand: 0xc9d1b4,
+                    border: 0x545e46,
+                    grout: 0x9aa88e,
+                    tileEven: 0x5f9678,
+                    tileOdd: 0x477a5f,
+                    tileGlow: 0xa7f3d0,
+                    rockColor: 0x5e6461,
+                    crystalColor: 0xfda4af,
+                    treeLeaf1: 0x2f5945,
+                    treeLeaf2: 0x467860,
+                    treeLeaf3: 0x669c81,
+                    particleColor: 0xd1fae5,
+                    archColor: 0x059669,
+                    decorType: 'mushroom'
+                }
+            },
+            {
+                id: 'bee',
+                name: 'Vızvız',
+                role: '3D Çalışkan Arı',
+                emoji: '🐝',
+                rewardEmoji: '🌻',
+                rewardName: 'Ayçiçeğini',
+                color: 'bg-yellow-50 border-yellow-200',
+                themeName: 'Lavanta & Bal Çayırı',
+                uiBg: 'linear-gradient(145deg, #f5efe0 0%, #ebe0c5 50%, #d6d3d1 100%)',
+                panelClass: 'lg:col-span-8 bg-[#4a3b28]/95 p-3.5 md:p-5 rounded-3xl shadow-md border border-amber-200/60 flex flex-col justify-between transition-colors duration-500',
+                theme: {
+                    sky: 0xebd7a7,
+                    fog: 0xf5ebd1,
+                    ocean: 0xc48e47,
+                    foam: 0xf7edd4,
+                    sand: 0xe3cfa1,
+                    border: 0x7a5633,
+                    grout: 0xb8a37e,
+                    tileEven: 0x9bb06b,
+                    tileOdd: 0x7e9452,
+                    tileGlow: 0xfef08a,
+                    rockColor: 0x786c5e,
+                    crystalColor: 0xfde047,
+                    treeLeaf1: 0x827336,
+                    treeLeaf2: 0xa6954c,
+                    treeLeaf3: 0xc7b66b,
+                    particleColor: 0xfef9c3,
+                    archColor: 0xb45309,
+                    decorType: 'sunflower'
+                }
+            },
+            {
+                id: 'fox',
+                name: 'Kızıl',
+                role: '3D Kurnaz Tilki',
+                emoji: '🦊',
+                rewardEmoji: '🍎',
+                rewardName: 'Elmayı',
+                color: 'bg-orange-50 border-orange-200',
+                themeName: 'Kızılçam Sonbahar Vadisi',
+                uiBg: 'linear-gradient(145deg, #f3e7dc 0%, #e6d2c1 50%, #cbd5e1 100%)',
+                panelClass: 'lg:col-span-8 bg-[#422c24]/95 p-3.5 md:p-5 rounded-3xl shadow-md border border-orange-200/60 flex flex-col justify-between transition-colors duration-500',
+                theme: {
+                    sky: 0xe8c7ad,
+                    fog: 0xf5e3d5,
+                    ocean: 0xa35f43,
+                    foam: 0xf5e2d5,
+                    sand: 0xd6bca3,
+                    border: 0x63412c,
+                    grout: 0xa88e79,
+                    tileEven: 0xb87856,
+                    tileOdd: 0x965c3e,
+                    tileGlow: 0xfde68a,
+                    rockColor: 0x695b52,
+                    crystalColor: 0xfda4af,
+                    treeLeaf1: 0x8c3819,
+                    treeLeaf2: 0xb04a23,
+                    treeLeaf3: 0xc96c32,
+                    particleColor: 0xffedd5,
+                    archColor: 0x9a3412,
+                    decorType: 'autumn'
+                }
+            },
+            {
+                id: 'penguin',
+                name: 'Pingu',
+                role: '3D Buzul Pengueni',
+                emoji: '🐧',
+                rewardEmoji: '🐟',
+                rewardName: 'Balığı',
+                color: 'bg-sky-50 border-sky-200',
+                themeName: 'Kuzey Fiyort Buzulu',
+                uiBg: 'linear-gradient(145deg, #e2ecf2 0%, #cddce6 50%, #94a3b8 100%)',
+                panelClass: 'lg:col-span-8 bg-[#243447]/95 p-3.5 md:p-5 rounded-3xl shadow-md border border-sky-200/60 flex flex-col justify-between transition-colors duration-500',
+                theme: {
+                    sky: 0xb8d4e6,
+                    fog: 0xdbe9f2,
+                    ocean: 0x3b6680,
+                    foam: 0xeaf2f7,
+                    sand: 0xcfdce6,
+                    border: 0x475a6e,
+                    grout: 0x94a8ba,
+                    tileEven: 0xdce6ed,
+                    tileOdd: 0x9eb8cc,
+                    tileGlow: 0x7dd3fc,
+                    rockColor: 0x627d94,
+                    crystalColor: 0xe0f2fe,
+                    treeLeaf1: 0x3d6780,
+                    treeLeaf2: 0x5d8ca8,
+                    treeLeaf3: 0x9cc2d9,
+                    particleColor: 0xf1f5f9,
+                    archColor: 0x0369a1,
+                    decorType: 'ice'
+                }
+            }
+        ];
+
+        // ==========================================
+        // ADAPTİF ÖĞRENCİ MODELİ & HARİTA ÜRETİCİ
+        // ==========================================
+        const AdaptiveEngine = {
+            difficulty: 1,
+            missionCount: 1,
+            failsInCurrent: 0,
+            consecutiveWins: 0,
+            consecutiveFails: 0,
+            history: [],
+
+            solvePath(start, reward, obstacles) {
+                const obsSet = new Set(obstacles.map(o => `${o.r},${o.c}`));
+                const visited = new Set();
+                const queue = [{ r: start.r, c: start.c, dir: start.dir, actions: 0, turns: 0 }];
+                visited.add(`${start.r},${start.c},${start.dir}`);
+
+                while (queue.length > 0) {
+                    const curr = queue.shift();
+                    if (curr.r === reward.r && curr.c === reward.c) {
+                        return { reachable: true, actions: curr.actions + 1, turns: curr.turns };
+                    }
+
+                    let nr = curr.r, nc = curr.c;
+                    if (curr.dir === 0) nr -= 1;
+                    else if (curr.dir === 90) nc += 1;
+                    else if (curr.dir === 180) nr += 1;
+                    else if (curr.dir === 270) nc -= 1;
+
+                    if (nr >= 0 && nr <= 3 && nc >= 0 && nc <= 3 && !obsSet.has(`${nr},${nc}`)) {
+                        const stateKey = `${nr},${nc},${curr.dir}`;
+                        if (!visited.has(stateKey)) {
+                            visited.add(stateKey);
+                            queue.push({ r: nr, c: nc, dir: curr.dir, actions: curr.actions + 1, turns: curr.turns });
+                        }
+                    }
+
+                    for (const delta of [-90, 90]) {
+                        const ndir = (curr.dir + delta + 360) % 360;
+                        const stateKey = `${curr.r},${curr.c},${ndir}`;
+                        if (!visited.has(stateKey)) {
+                            visited.add(stateKey);
+                            queue.push({ r: curr.r, c: curr.c, dir: ndir, actions: curr.actions + 1, turns: curr.turns + 1 });
+                        }
+                    }
+                }
+                return { reachable: false, actions: Infinity, turns: 0 };
+            },
+
+            generateLevel(diff, missionNo) {
+                const configByDiff = {
+                    1:  { obsCount: 0, minTurns: 0, maxTurns: 0, dirs: [0],                label: 'Başlangıç (Düz Hat)' },
+                    2:  { obsCount: 1, minTurns: 1, maxTurns: 1, dirs: [0, 90],            label: 'Temel Dönüş (L Rotası)' },
+                    3:  { obsCount: 2, minTurns: 1, maxTurns: 2, dirs: [0, 90, 270],       label: 'Yön Kavrama' },
+                    4:  { obsCount: 3, minTurns: 2, maxTurns: 2, dirs: [0, 90, 180, 270],  label: 'Ters Açı & Engel' },
+                    5:  { obsCount: 4, minTurns: 2, maxTurns: 3, dirs: [0, 90, 180, 270],  label: 'Zikzak Geçiş' },
+                    6:  { obsCount: 4, minTurns: 3, maxTurns: 4, dirs: [0, 90, 180, 270],  label: 'U Dönüşü & Tuzak' },
+                    7:  { obsCount: 5, minTurns: 3, maxTurns: 4, dirs: [0, 90, 180, 270],  label: 'Dar Koridor' },
+                    8:  { obsCount: 6, minTurns: 3, maxTurns: 5, dirs: [0, 90, 180, 270],  label: 'Sarmal Rota' },
+                    9:  { obsCount: 6, minTurns: 4, maxTurns: 6, dirs: [0, 90, 180, 270],  label: 'İleri Labirent' },
+                    10: { obsCount: 7, minTurns: 4, maxTurns: 7, dirs: [0, 90, 180, 270],  label: 'Usta Algoritmacı' }
+                };
+
+                const cfg = configByDiff[diff] || configByDiff[1];
+                let bestCandidate = null;
+
+                for (let attempt = 0; attempt < 250; attempt++) {
+                    const start = {
+                        r: Math.floor(Math.random() * 4),
+                        c: Math.floor(Math.random() * 4),
+                        dir: cfg.dirs[Math.floor(Math.random() * cfg.dirs.length)]
+                    };
+
+                    if (diff === 1) {
+                        start.r = 3;
+                        start.c = Math.floor(Math.random() * 4);
+                        start.dir = 0;
+                        const reward = { r: Math.floor(Math.random() * 2), c: start.c };
+                        const solution = this.solvePath(start, reward, []);
+                        return {
+                            id: missionNo,
+                            difficulty: diff,
+                            title: `Görev #${missionNo} • ${cfg.label}`,
+                            goal: 'Engel yok! Karakterini düz ilerlet ve 3D ödülü topla.',
+                            start,
+                            reward,
+                            obstacles: [],
+                            optimalActions: solution.actions
+                        };
+                    }
+
+                    const reward = {
+                        r: Math.floor(Math.random() * 4),
+                        c: Math.floor(Math.random() * 4)
+                    };
+
+                    const dist = Math.abs(start.r - reward.r) + Math.abs(start.c - reward.c);
+                    if (dist < 2) continue;
+
+                    const obstacles = [];
+                    const used = new Set([`${start.r},${start.c}`, `${reward.r},${reward.c}`]);
+
+                    let safety = 0;
+                    while (obstacles.length < cfg.obsCount && safety < 50) {
+                        safety++;
+                        const or = Math.floor(Math.random() * 4);
+                        const oc = Math.floor(Math.random() * 4);
+                        const key = `${or},${oc}`;
+                        if (!used.has(key)) {
+                            used.add(key);
+                            obstacles.push({
+                                r: or,
+                                c: oc,
+                                type: Math.random() > 0.5 ? 'rock' : 'tree'
+                            });
+                        }
+                    }
+
+                    const solution = this.solvePath(start, reward, obstacles);
+                    if (!solution.reachable) continue;
+
+                    bestCandidate = {
+                        id: missionNo,
+                        difficulty: diff,
+                        title: `Görev #${missionNo} • ${cfg.label}`,
+                        goal: this.buildGoalText(diff, start.dir, solution.turns),
+                        start,
+                        reward,
+                        obstacles,
+                        optimalActions: solution.actions
+                    };
+
+                    if (solution.turns >= cfg.minTurns && solution.turns <= cfg.maxTurns) {
+                        return bestCandidate;
+                    }
+                }
+
+                if (bestCandidate) return bestCandidate;
+                return {
+                    id: missionNo,
+                    difficulty: diff,
+                    title: `Görev #${missionNo} • Pekiştirme Rotası`,
+                    goal: 'Engelin etrafından dolaşarak 3D ödülü topla!',
+                    start: { r: 3, c: 1, dir: 0 },
+                    reward: { r: 1, c: 3 },
+                    obstacles: [{ r: 1, c: 1, type: 'rock' }],
+                    optimalActions: 5
+                };
+            },
+
+            buildGoalText(diff, startDir, turns) {
+                if (diff <= 2) return `Ödüle ulaşmak için ${turns} dönüş yap ve 3D ödülü topla!`;
+                if (startDir === 180) return 'Karakter Güneye (↓) bakıyor! Sağ-sol yönlerine dikkat ederek ilerle.';
+                if (diff <= 5) return `Engelleri aşmak için ${turns} dönüşlü rotayı kâğıda kodla!`;
+                if (diff <= 8) return 'Dar koridorlardan geç ve çıkmaz yollara girmeden ödülü al!';
+                return 'Uzman labirenti! Tüm yön ve adım hesaplarını birleştirerek ödüle ulaş.';
+            },
+
+            recordSuccess(stepsUsed) {
+                const optimal = currentLevel.optimalActions;
+                let trendMsg = '';
+
+                if (this.failsInCurrent === 0 && stepsUsed <= optimal + 2) {
+                    this.consecutiveWins++;
+                    this.consecutiveFails = 0;
+                    const stepUp = (this.consecutiveWins >= 2 && this.difficulty < 9) ? 2 : 1;
+                    this.difficulty = Math.min(10, this.difficulty + stepUp);
+                    trendMsg = `Harika! İlk denemede başardın, zorluk seviyesi ${this.difficulty}/10'a yükseldi.`;
+                } else {
+                    this.consecutiveFails = 0;
+                    if (this.failsInCurrent >= 2) {
+                        trendMsg = `Çözdün! Bu zorluk seviyesinde (${this.difficulty}/10) yeni bir pekiştirme haritası geliyor.`;
+                    } else {
+                        this.difficulty = Math.min(10, this.difficulty + 1);
+                        trendMsg = `Tebrikler! Yeni seviyen ${this.difficulty}/10 olarak güncellendi.`;
+                    }
+                }
+                this.failsInCurrent = 0;
+                return trendMsg;
+            },
+
+            recordFailure() {
+                this.failsInCurrent++;
+                this.consecutiveWins = 0;
+                this.consecutiveFails++;
+            },
+
+            stepDownOnFailure() {
+                const drop = this.failsInCurrent >= 2 ? 2 : 1;
+                this.difficulty = Math.max(1, this.difficulty - drop);
+                this.failsInCurrent = 0;
+                return `Sorun değil! Seviyene uygun olarak zorluk ${this.difficulty}/10'a düşürüldü.`;
+            }
+        };
+
+        // Oyun Durumu Değişkenleri
+        let currentLevel = null;
+        let currentHistoryIdx = -1;
+        let selectedChar = CHARACTERS[0];
+        let charPos = { r: 3, c: 1 };
+        let charDir = 0;
+        let rewardCollected = false;
+        let isWalking = false;
+        let isStepBusy = false;
+        let walkTimer = null;
+        let score = 0;
+        let stepsTakenInAttempt = 0;
+
+        // ==========================================
+        // THREE.JS 3D MOTORU (GELİŞMİŞ ATMOSFER & EFEKTLER)
+        // ==========================================
+        let scene, camera, renderer;
+        let worldGroup, obstaclesGroup, rewardMesh, charMeshGroup;
+        let oceanMesh, foamRing, rewardHalo, rewardRing, stepHighlightRing, waterfallMesh, windmillBlades;
+        let seagulls = [], sailboatGroup = null, ambientParticles = null, burstParticles = [], floatingLanterns = [];
+        let tileMeshes = [], sandFrameMesh = null, borderWoodMesh = null, groutBaseMesh = null, decorGroup = null, rainbowArch = null, lanternGlowMats = [];
+        let charLimbs = { fl: null, fr: null, bl: null, br: null, tail: null, wingL: null, wingR: null, head: null };
+        let targetWorldPos = new THREE.Vector3();
+        let targetRotY = 0;
+        let walkCycleTime = 0;
+        let celebrateTimer = 0;
+        let bumpTimer = 0;
+        let isDraggingCam = false;
+        let prevMouse = { x: 0, y: 0 };
+        let camAngle = { theta: 0, phi: 0.78 };
+
+        function gridToWorld(r, c) {
+            return new THREE.Vector3((c - 1.5) * 2.0, 0, (r - 1.5) * 2.0);
+        }
+
+        function updateCameraOrbit() {
+            if (!camera) return;
+            const radius = 16.0;
+            const x = radius * Math.sin(camAngle.phi) * Math.sin(camAngle.theta);
+            const y = radius * Math.cos(camAngle.phi);
+            const z = radius * Math.sin(camAngle.phi) * Math.cos(camAngle.theta);
+            camera.position.set(x, y, z);
+            camera.lookAt(0, 0.25, 0.2);
+        }
+
+        function createCornerPalm(x, z, scale = 1) {
+            const palm = new THREE.Group();
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 });
+            for (let i = 0; i < 4; i++) {
+                const seg = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.14 - i * 0.015, 0.17 - i * 0.015, 0.55, 8),
+                    trunkMat
+                );
+                seg.position.set(i * 0.06, i * 0.48 + 0.1, i * 0.04);
+                seg.rotation.z = -0.08 * i;
+                seg.castShadow = true;
+                palm.add(seg);
+            }
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, flatShading: true });
+            for (let a = 0; a < 5; a++) {
+                const frond = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.35, 5), leafMat);
+                const ang = (Math.PI * 2 * a) / 5;
+                frond.position.set(0.2 + Math.cos(ang) * 0.45, 1.95, 0.12 + Math.sin(ang) * 0.45);
+                frond.rotation.z = Math.cos(ang) * 1.05;
+                frond.rotation.x = Math.sin(ang) * 1.05;
+                frond.castShadow = true;
+                palm.add(frond);
+            }
+            palm.scale.setScalar(scale);
+            palm.position.set(x, -0.35, z);
+            decorGroup.add(palm);
+        }
+
+        function createCornerThemeDecor(x, z, scale, type) {
+            if (type === 'palm') {
+                createCornerPalm(x, z, scale);
+                return;
+            }
+            const item = new THREE.Group();
+            if (type === 'ice') {
+                const crystalMat = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.25, flatShading: true });
+                const c1 = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.7, 5), crystalMat);
+                c1.position.y = 0.85;
+                const c2 = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.1, 5), crystalMat);
+                c2.position.set(0.26, 0.5, 0.15);
+                c2.rotation.z = -0.3;
+                item.add(c1, c2);
+            } else if (type === 'mushroom') {
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.9, 8), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+                stem.position.y = 0.45;
+                const cap = new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+                cap.position.y = 0.85;
+                item.add(stem, cap);
+            } else if (type === 'sunflower') {
+                const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.5, 6), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+                stalk.position.y = 0.75;
+                const head = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.14, 12), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+                head.rotation.x = Math.PI / 3;
+                head.position.set(0, 1.5, 0.1);
+                const petals = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.14, 8, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+                petals.rotation.x = Math.PI / 3;
+                petals.position.set(0, 1.5, 0.1);
+                item.add(stalk, head, petals);
+            } else {
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.0, 7), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+                trunk.position.y = 0.5;
+                const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), new THREE.MeshStandardMaterial({ color: 0xea580c, flatShading: true }));
+                foliage.position.y = 1.25;
+                item.add(trunk, foliage);
+            }
+            item.traverse(m => { if (m.isMesh) m.castShadow = true; });
+            item.scale.setScalar(scale);
+            item.position.set(x, -0.35, z);
+            decorGroup.add(item);
+        }
+
+        function applyCharacterTheme3D() {
+            const th = selectedChar.theme;
+            if (!th || !scene) return;
+
+            // Sayfa arka planı ve ana panel renklerini de temaya uydur
+            document.body.style.background = selectedChar.uiBg;
+            const stagePanel = document.getElementById('main-stage-panel');
+            if (stagePanel) stagePanel.className = selectedChar.panelClass;
+            const worldBadge = document.getElementById('theme-world-badge');
+            if (worldBadge) worldBadge.textContent = `🌍 ${selectedChar.themeName} (4x4)`;
+
+            scene.background.setHex(th.sky);
+            if (scene.fog) scene.fog.color.setHex(th.fog);
+            if (oceanMesh) oceanMesh.material.color.setHex(th.ocean);
+            if (foamRing) foamRing.material.color.setHex(th.foam);
+            if (sandFrameMesh) sandFrameMesh.material.color.setHex(th.sand);
+            if (borderWoodMesh) borderWoodMesh.material.color.setHex(th.border);
+            if (groutBaseMesh) groutBaseMesh.material.color.setHex(th.grout);
+            if (ambientParticles) ambientParticles.material.color.setHex(th.particleColor);
+            if (stepHighlightRing) stepHighlightRing.material.color.setHex(th.tileGlow);
+            if (waterfallMesh) waterfallMesh.material.color.setHex(th.foam);
+
+            tileMeshes.forEach(({ mesh, isEven }) => {
+                mesh.material.color.setHex(isEven ? th.tileEven : th.tileOdd);
+            });
+
+            if (decorGroup) {
+                while (decorGroup.children.length > 0) {
+                    decorGroup.remove(decorGroup.children[0]);
+                }
+                createCornerThemeDecor(-4.3, -4.3, 0.95, th.decorType);
+                createCornerThemeDecor(4.3, -4.3, 0.85, th.decorType);
+                createCornerThemeDecor(-4.35, 4.25, 0.78, th.decorType);
+                createCornerThemeDecor(4.35, 4.25, 0.74, th.decorType);
+            }
+        }
+        function buildLevel3D() {
+            while (obstaclesGroup.children.length > 0) {
+                obstaclesGroup.remove(obstaclesGroup.children[0]);
+            }
+            if (rewardMesh) { scene.remove(rewardMesh); rewardMesh = null; }
+            if (rewardRing) { scene.remove(rewardRing); rewardRing = null; }
+            if (rewardHalo) { scene.remove(rewardHalo); rewardHalo = null; }
+
+            const th = selectedChar.theme;
+
+            currentLevel.obstacles.forEach(obs => {
+                const pos = gridToWorld(obs.r, obs.c);
+                if (obs.type === 'rock') {
+                    const rockGroup = new THREE.Group();
+                    const mainRock = new THREE.Mesh(
+                        new THREE.DodecahedronGeometry(0.66, 0),
+                        new THREE.MeshStandardMaterial({ color: th.rockColor, flatShading: true, roughness: 0.82 })
+                    );
+                    mainRock.position.y = 0.5;
+                    mainRock.rotation.set(0.4, 0.7, 0.2);
+                    mainRock.castShadow = true;
+                    mainRock.receiveShadow = true;
+
+                    const subRock = new THREE.Mesh(
+                        new THREE.DodecahedronGeometry(0.36, 0),
+                        new THREE.MeshStandardMaterial({ color: th.rockColor, flatShading: true })
+                    );
+                    subRock.position.set(0.42, 0.28, 0.28);
+                    subRock.castShadow = true;
+
+                    const crystal = new THREE.Mesh(
+                        new THREE.OctahedronGeometry(0.2, 0),
+                        new THREE.MeshStandardMaterial({ color: th.crystalColor, emissive: th.crystalColor, emissiveIntensity: 0.35 })
+                    );
+                    crystal.position.set(-0.28, 0.78, 0.2);
+
+                    rockGroup.add(mainRock, subRock, crystal);
+                    rockGroup.position.set(pos.x, 0, pos.z);
+                    obstaclesGroup.add(rockGroup);
+                } else {
+                    const tree = new THREE.Group();
+                    const trunk = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.18, 0.25, 0.68, 8),
+                        new THREE.MeshStandardMaterial({ color: 0x78350f })
+                    );
+                    trunk.position.y = 0.34;
+                    trunk.castShadow = true;
+
+                    const leaves1 = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.72, 1.0, 8),
+                        new THREE.MeshStandardMaterial({ color: th.treeLeaf1, flatShading: true })
+                    );
+                    leaves1.position.y = 0.95;
+                    leaves1.castShadow = true;
+
+                    const leaves2 = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.54, 0.85, 8),
+                        new THREE.MeshStandardMaterial({ color: th.treeLeaf2, flatShading: true })
+                    );
+                    leaves2.position.y = 1.48;
+                    leaves2.castShadow = true;
+
+                    const leaves3 = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.34, 0.65, 8),
+                        new THREE.MeshStandardMaterial({ color: th.treeLeaf3, flatShading: true })
+                    );
+                    leaves3.position.y = 1.92;
+                    leaves3.castShadow = true;
+
+                    tree.add(trunk, leaves1, leaves2, leaves3);
+                    tree.position.set(pos.x, 0, pos.z);
+                    obstaclesGroup.add(tree);
+                }
+            });
+
+            // 3D Ödül Modeli + Altında Parlayan Işık Halkası & Halesi
+            rewardMesh = create3DRewardModel(selectedChar.id);
+            const rPos = gridToWorld(currentLevel.reward.r, currentLevel.reward.c);
+            rewardMesh.position.set(rPos.x, 0.72, rPos.z);
+            rewardMesh.visible = !rewardCollected;
+            scene.add(rewardMesh);
+
+            rewardRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.45, 0.72, 24),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+            );
+            rewardRing.rotation.x = -Math.PI / 2;
+            rewardRing.position.set(rPos.x, 0.04, rPos.z);
+            rewardRing.visible = !rewardCollected;
+            scene.add(rewardRing);
+
+            rewardHalo = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.42, 0.58, 1.35, 16, 1, true),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+            );
+            rewardHalo.position.set(rPos.x, 0.7, rPos.z);
+            rewardHalo.visible = !rewardCollected;
+            scene.add(rewardHalo);
+        }
+
+        function create3DRewardModel(charId) {
+            const group = new THREE.Group();
+            if (charId === 'dog') {
+                const mat = new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.25 });
+                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.68, 10), mat);
+                shaft.rotation.z = Math.PI / 2;
+                const k1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), mat); k1.position.set(-0.34, 0.08, 0);
+                const k2 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), mat); k2.position.set(-0.34, -0.08, 0);
+                const k3 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), mat); k3.position.set(0.34, 0.08, 0);
+                const k4 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), mat); k4.position.set(0.34, -0.08, 0);
+                group.add(shaft, k1, k2, k3, k4);
+            } else if (charId === 'turtle') {
+                const body = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.58, 12), new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.35 }));
+                body.rotation.x = Math.PI;
+                const leaf = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.05, 0.12, 8), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+                leaf.position.y = 0.29;
+                group.add(body, leaf);
+            } else if (charId === 'bee') {
+                const center = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.15, 14), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+                center.rotation.x = Math.PI / 2;
+                const petals = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.12, 8, 14), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+                group.add(center, petals);
+            } else if (charId === 'fox') {
+                const apple = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 14), new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.25 }));
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.22, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+                stem.position.y = 0.36;
+                group.add(apple, stem);
+            } else {
+                const fish = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25 }));
+                fish.scale.set(1.45, 0.78, 0.55);
+                const tail = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.32, 6), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+                tail.rotation.z = -Math.PI / 2;
+                tail.position.x = -0.46;
+                group.add(fish, tail);
+            }
+            group.traverse(m => { if (m.isMesh) m.castShadow = true; });
+            return group;
+        }
+
+        function buildCharacter3D(charId) {
+            if (charMeshGroup) scene.remove(charMeshGroup);
+
+            const root = new THREE.Group();
+            charLimbs = { fl: null, fr: null, bl: null, br: null, tail: null, wingL: null, wingR: null, head: null };
+
+            const addFaceDetails = (parent, eyeY, eyeZ, sep = 0.16) => {
+                const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+                const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+                const blushMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, transparent: true, opacity: 0.7 });
+                [-sep, sep].forEach(x => {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), eyeMat);
+                    eye.position.set(x, eyeY, eyeZ);
+                    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.026, 6, 6), whiteMat);
+                    shine.position.set(x + 0.02, eyeY + 0.022, eyeZ + 0.052);
+                    const blush = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), blushMat);
+                    blush.scale.set(1.2, 0.65, 0.5);
+                    blush.position.set(x * 1.35, eyeY - 0.1, eyeZ + 0.02);
+                    parent.add(eye, shine, blush);
+                });
+            };
+
+            const makeLeg = (color, x, y, z) => {
+                const leg = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.095, 0.085, 0.34, 8),
+                    new THREE.MeshStandardMaterial({ color })
+                );
+                leg.position.set(x, y, z);
+                leg.castShadow = true;
+                root.add(leg);
+                return leg;
+            };
+
+            if (charId === 'dog') {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.46, 0.86), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+                body.position.set(0, 0.45, 0);
+                const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.32, 0.34), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+                backpack.position.set(0, 0.72, 0.12);
+                const collar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.18), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+                collar.position.set(0, 0.56, -0.32);
+                const medal = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+                medal.rotation.x = Math.PI / 2;
+                medal.position.set(0, 0.5, -0.43);
+
+                const headGroup = new THREE.Group();
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.52, 0.54), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
+                head.position.set(0, 0.84, -0.34);
+                const snout = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.24), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+                snout.position.set(0, 0.76, -0.64);
+                const nose = new THREE.Mesh(new THREE.SphereGeometry(0.072, 8, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                nose.position.set(0, 0.84, -0.76);
+                const earL = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.34, 0.2), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+                earL.position.set(-0.34, 0.8, -0.32);
+                const earR = earL.clone(); earR.position.x = 0.34;
+                headGroup.add(head, snout, nose, earL, earR);
+                addFaceDetails(headGroup, 0.92, -0.62, 0.15);
+
+                const tail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.36, 0.13), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+                tail.position.set(0, 0.66, 0.48);
+                tail.rotation.x = 0.55;
+
+                root.add(body, backpack, collar, medal, headGroup, tail);
+                charLimbs.fl = makeLeg(0xfef3c7, -0.22, 0.17, -0.26);
+                charLimbs.fr = makeLeg(0xfef3c7, 0.22, 0.17, -0.26);
+                charLimbs.bl = makeLeg(0xfef3c7, -0.22, 0.17, 0.26);
+                charLimbs.br = makeLeg(0xfef3c7, 0.22, 0.17, 0.26);
+                charLimbs.tail = tail;
+                charLimbs.head = headGroup;
+            } else if (charId === 'turtle') {
+                const shell = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x059669, flatShading: true }));
+                shell.position.set(0, 0.24, 0.05);
+                const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+                crest.position.set(0, 0.8, 0.05);
+                const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.1, 14), new THREE.MeshStandardMaterial({ color: 0x064e3b }));
+                rim.position.set(0, 0.24, 0.05);
+
+                const headGroup = new THREE.Group();
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), new THREE.MeshStandardMaterial({ color: 0x4ade80 }));
+                head.position.set(0, 0.4, -0.62);
+                const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 12), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+                hatBrim.position.set(0, 0.6, -0.62);
+                const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+                hatTop.position.set(0, 0.69, -0.62);
+                headGroup.add(head, hatBrim, hatTop);
+                addFaceDetails(headGroup, 0.46, -0.82, 0.1);
+
+                root.add(shell, crest, rim, headGroup);
+                charLimbs.fl = makeLeg(0x4ade80, -0.38, 0.15, -0.28);
+                charLimbs.fr = makeLeg(0x4ade80, 0.38, 0.15, -0.28);
+                charLimbs.bl = makeLeg(0x4ade80, -0.38, 0.15, 0.32);
+                charLimbs.br = makeLeg(0x4ade80, 0.38, 0.15, 0.32);
+                charLimbs.head = headGroup;
+            } else if (charId === 'bee') {
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.44, 14, 14), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+                body.scale.set(0.95, 0.9, 1.35);
+                body.position.set(0, 0.72, 0.05);
+                const stripe1 = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.06, 8, 16), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                stripe1.position.set(0, 0.72, 0.02);
+                const stripe2 = stripe1.clone();
+                stripe2.position.z = 0.24;
+
+                const headGroup = new THREE.Group();
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.29, 12, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                head.position.set(0, 0.78, -0.52);
+                const antL = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.26, 6), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+                antL.position.set(-0.12, 1.08, -0.56);
+                antL.rotation.z = 0.25;
+                const antR = antL.clone(); antR.position.x = 0.12; antR.rotation.z = -0.25;
+                headGroup.add(head, antL, antR);
+                addFaceDetails(headGroup, 0.84, -0.78, 0.12);
+
+                const wingMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 });
+                const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.04, 0.3), wingMat);
+                wingL.position.set(-0.48, 0.98, 0);
+                const wingR = wingL.clone(); wingR.position.x = 0.48;
+                root.add(body, stripe1, stripe2, headGroup, wingL, wingR);
+                charLimbs.wingL = wingL;
+                charLimbs.wingR = wingR;
+                charLimbs.head = headGroup;
+            } else if (charId === 'fox') {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.84), new THREE.MeshStandardMaterial({ color: 0xea580c }));
+                body.position.set(0, 0.44, 0);
+                const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 8, 14), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+                scarf.rotation.x = Math.PI / 2;
+                scarf.position.set(0, 0.64, -0.32);
+
+                const headGroup = new THREE.Group();
+                const head = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.6, 4), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+                head.rotation.x = -Math.PI / 2;
+                head.rotation.y = Math.PI / 4;
+                head.position.set(0, 0.8, -0.45);
+                const earL = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 4), new THREE.MeshStandardMaterial({ color: 0x431407 }));
+                earL.position.set(-0.2, 1.05, -0.32);
+                const earR = earL.clone(); earR.position.x = 0.2;
+                headGroup.add(head, earL, earR);
+                addFaceDetails(headGroup, 0.86, -0.64, 0.13);
+
+                const tail = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 10), new THREE.MeshStandardMaterial({ color: 0xea580c }));
+                tail.scale.set(0.8, 0.8, 1.75);
+                tail.position.set(0, 0.56, 0.56);
+                const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+                tailTip.position.set(0, 0.58, 0.92);
+
+                root.add(body, scarf, headGroup, tail, tailTip);
+                charLimbs.fl = makeLeg(0x1e293b, -0.19, 0.16, -0.25);
+                charLimbs.fr = makeLeg(0x1e293b, 0.19, 0.16, -0.25);
+                charLimbs.bl = makeLeg(0x1e293b, -0.19, 0.16, 0.25);
+                charLimbs.br = makeLeg(0x1e293b, 0.19, 0.16, 0.25);
+                charLimbs.tail = tail;
+                charLimbs.head = headGroup;
+            } else {
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.44, 0.9, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                body.position.set(0, 0.52, 0);
+                const belly = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+                belly.scale.set(0.95, 1.22, 0.6);
+                belly.position.set(0, 0.48, -0.22);
+                const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.075, 8, 14), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+                scarf.rotation.x = Math.PI / 2;
+                scarf.position.set(0, 0.78, 0);
+
+                const headGroup = new THREE.Group();
+                const beanie = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+                beanie.position.set(0, 0.92, 0);
+                const pompom = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+                pompom.position.set(0, 1.26, 0);
+                const beak = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.26, 6), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+                beak.rotation.x = -Math.PI / 2;
+                beak.position.set(0, 0.85, -0.45);
+                headGroup.add(beanie, pompom, beak);
+                addFaceDetails(headGroup, 0.94, -0.35, 0.13);
+
+                const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.5, 0.24), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+                wingL.position.set(-0.43, 0.56, 0);
+                const wingR = wingL.clone(); wingR.position.x = 0.43;
+                root.add(body, belly, scarf, headGroup, wingL, wingR);
+                charLimbs.fl = makeLeg(0xf97316, -0.18, 0.08, -0.1);
+                charLimbs.fr = makeLeg(0xf97316, 0.18, 0.08, -0.1);
+                charLimbs.wingL = wingL;
+                charLimbs.wingR = wingR;
+                charLimbs.head = headGroup;
+            }
+
+            root.traverse(m => { if (m.isMesh) m.castShadow = true; });
+
+            const startPos = gridToWorld(charPos.r, charPos.c);
+            root.position.copy(startPos);
+            targetWorldPos.copy(startPos);
+            targetRotY = -THREE.MathUtils.degToRad(charDir);
+            root.rotation.y = targetRotY;
+
+            charMeshGroup = root;
+            scene.add(charMeshGroup);
+        }
+
+        function create3DCloud(x, y, z) {
+            const cloud = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+            const g1 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 12), mat);
+            const g2 = new THREE.Mesh(new THREE.SphereGeometry(0.65, 12, 12), mat);
+            const g3 = new THREE.Mesh(new THREE.SphereGeometry(0.7, 12, 12), mat);
+            g2.position.set(0.8, -0.15, 0);
+            g3.position.set(-0.75, -0.1, 0.2);
+            cloud.add(g1, g2, g3);
+            cloud.position.set(x, y, z);
+            scene.add(cloud);
+        }
+
+        function initThreeScene() {
+            const container = document.getElementById('three-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x38bdf8);
+            scene.fog = new THREE.FogExp2(0xbae6fd, 0.014);
+
+            camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 120);
+            updateCameraOrbit();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Fare & Dokunmatik Kamera Açısı Döndürme
+            const domEl = renderer.domElement;
+            domEl.addEventListener('mousedown', (e) => {
+                isDraggingCam = true;
+                prevMouse = { x: e.clientX, y: e.clientY };
+            });
+            window.addEventListener('mouseup', () => { isDraggingCam = false; });
+            window.addEventListener('mousemove', (e) => {
+                if (!isDraggingCam) return;
+                const dx = e.clientX - prevMouse.x;
+                const dy = e.clientY - prevMouse.y;
+                prevMouse = { x: e.clientX, y: e.clientY };
+                camAngle.theta = Math.max(-0.95, Math.min(0.95, camAngle.theta - dx * 0.008));
+                camAngle.phi = Math.max(0.42, Math.min(1.18, camAngle.phi + dy * 0.006));
+                updateCameraOrbit();
+            });
+            domEl.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    isDraggingCam = true;
+                    prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                }
+            }, { passive: true });
+            window.addEventListener('touchend', () => { isDraggingCam = false; });
+            window.addEventListener('touchmove', (e) => {
+                if (!isDraggingCam || e.touches.length !== 1) return;
+                const dx = e.touches[0].clientX - prevMouse.x;
+                const dy = e.touches[0].clientY - prevMouse.y;
+                prevMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                camAngle.theta = Math.max(-0.95, Math.min(0.95, camAngle.theta - dx * 0.008));
+                camAngle.phi = Math.max(0.42, Math.min(1.18, camAngle.phi + dy * 0.006));
+                updateCameraOrbit();
+            }, { passive: true });
+
+            // Sıcak & Dengeli Stüdyo Aydınlatması (Aşırı Parlamayı Önler)
+            const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x475569, 0.85);
+            hemiLight.position.set(0, 18, 0);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.92);
+            dirLight.position.set(8, 16, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 1;
+            dirLight.shadow.camera.far = 40;
+            const d = 7.5;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            dirLight.shadow.bias = -0.0005;
+            scene.add(dirLight);
+
+            const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.45);
+            rimLight.position.set(-10, 8, -10);
+            scene.add(rimLight);
+
+            // Parlayan Güneş Küresi (Yumuşak Pastel Ton)
+            const sunDisc = new THREE.Mesh(
+                new THREE.CircleGeometry(3.0, 24),
+                new THREE.MeshBasicMaterial({ color: 0xfef9c3, transparent: true, opacity: 0.35 })
+            );
+            sunDisc.position.set(16, 15, -28);
+            scene.add(sunDisc);
+
+            // Sakin Okyanus Zemini
+            const oceanGeo = new THREE.PlaneGeometry(110, 110, 32, 32);
+            const oceanMat = new THREE.MeshStandardMaterial({
+                color: 0x3882a6,
+                roughness: 0.38,
+                metalness: 0.1,
+                flatShading: true
+            });
+            oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+            oceanMesh.rotation.x = -Math.PI / 2;
+            oceanMesh.position.y = -1.45;
+            oceanMesh.receiveShadow = true;
+            scene.add(oceanMesh);
+
+            // Ada Etrafında Dalga Köpüğü Halkası
+            foamRing = new THREE.Mesh(
+                new THREE.RingGeometry(6.4, 6.95, 32),
+                new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+            );
+            foamRing.rotation.x = -Math.PI / 2;
+            foamRing.position.y = -1.36;
+            scene.add(foamRing);
+
+            // 3D Ada Tabanı, Kumsal Çerçevesi ve 4x4 Çim Karoları
+            worldGroup = new THREE.Group();
+            scene.add(worldGroup);
+
+            // Alt Kaya & Toprak Katmanı
+            const rockBase = new THREE.Mesh(
+                new THREE.BoxGeometry(8.9, 0.95, 8.9),
+                new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+            );
+            rockBase.position.y = -1.05;
+            rockBase.receiveShadow = true;
+            worldGroup.add(rockBase);
+
+            // Altın Kumsal Çerçevesi
+            sandFrameMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(9.4, 0.46, 9.4),
+                new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.85 })
+            );
+            sandFrameMesh.position.y = -0.45;
+            sandFrameMesh.receiveShadow = true;
+            worldGroup.add(sandFrameMesh);
+
+            // Ahşap İskele & Çerçeve Bordürü
+            borderWoodMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(8.56, 0.36, 8.56),
+                new THREE.MeshStandardMaterial({ color: 0x7d6248, roughness: 0.72 })
+            );
+            borderWoodMesh.position.y = -0.22;
+            borderWoodMesh.receiveShadow = true;
+            worldGroup.add(borderWoodMesh);
+
+            // Karolar Arası Doğal Taş Derz Zemini (Izgara Çizgilerini Netleştirir)
+            groutBaseMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(8.16, 0.28, 8.16),
+                new THREE.MeshStandardMaterial({ color: 0xc2b296, roughness: 0.85 })
+            );
+            groutBaseMesh.position.y = -0.15;
+            groutBaseMesh.receiveShadow = true;
+            worldGroup.add(groutBaseMesh);
+
+            // 4x4 Pahlı/Katmanlı Bahçe Karoları + Kır Çiçekleri
+            tileMeshes = [];
+            for (let r = 0; r < 4; r++) {
+                for (let c = 0; c < 4; c++) {
+                    const isEven = (r + c) % 2 === 0;
+                    const tileGeo = new THREE.BoxGeometry(1.86, 0.28, 1.86);
+                    const tileMat = new THREE.MeshStandardMaterial({
+                        color: isEven ? 0x82a866 : 0x678c4e,
+                        roughness: 0.68
+                    });
+                    const tile = new THREE.Mesh(tileGeo, tileMat);
+                    const pos = gridToWorld(r, c);
+                    tile.position.set(pos.x, -0.12, pos.z);
+                    tile.receiveShadow = true;
+                    worldGroup.add(tile);
+                    tileMeshes.push({ mesh: tile, isEven });
+
+                    if ((r * 3 + c) % 4 === 0) {
+                        const flower = new THREE.Mesh(
+                            new THREE.DodecahedronGeometry(0.1, 0),
+                            new THREE.MeshStandardMaterial({ color: (r + c) % 2 === 0 ? 0xfef3c7 : 0xfda4af })
+                        );
+                        flower.position.set(pos.x + 0.7, 0.05, pos.z + 0.7);
+                        worldGroup.add(flower);
+                    }
+                }
+            }
+
+            // Adanın 4 Kenarına Zarif Ahşap İskele / Taş Basamak Köprüleri & Fener Direkleri
+            const pierCoords = [
+                { x: 0, z: 4.55, rotY: 0 },
+                { x: -4.55, z: 1.5, rotY: Math.PI / 2 },
+                { x: 4.55, z: -1.5, rotY: Math.PI / 2 }
+            ];
+            lanternGlowMats = [];
+            pierCoords.forEach((p, idx) => {
+                const pierGroup = new THREE.Group();
+                const deck = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.3, 0.16, 0.85),
+                    new THREE.MeshStandardMaterial({ color: 0x8c6d53, roughness: 0.75 })
+                );
+                deck.position.y = -0.24;
+                deck.receiveShadow = true;
+                pierGroup.add(deck);
+
+                if (idx < 2) {
+                    const post = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.05, 0.06, 0.75, 6),
+                        new THREE.MeshStandardMaterial({ color: 0x5c4330 })
+                    );
+                    post.position.set(0.52, 0.15, 0.25);
+                    const lanternMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
+                    lanternGlowMats.push(lanternMat);
+                    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), lanternMat);
+                    lantern.position.set(0.52, 0.56, 0.25);
+                    pierGroup.add(post, lantern);
+                }
+                pierGroup.position.set(p.x, 0, p.z);
+                pierGroup.rotation.y = p.rotY;
+                worldGroup.add(pierGroup);
+            });
+
+            // Tema Dekor Grubu (Palmiyeler / Mantarlar / Ayçiçekleri / Buz Kristalleri)
+            decorGroup = new THREE.Group();
+            worldGroup.add(decorGroup);
+            // Kumsalda Minik Deniz Yıldızı & Çakıl Taşları
+            const starMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.6 });
+            const seaStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), starMat);
+            seaStar.scale.set(1.2, 0.3, 1.2);
+            seaStar.position.set(4.1, -0.2, 3.8);
+            worldGroup.add(seaStar);
+
+            // Kuzey (↑) Yönü Tabelası
+            const northSign = new THREE.Group();
+            const signCone = new THREE.Mesh(
+                new THREE.ConeGeometry(0.32, 0.62, 4),
+                new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })
+            );
+            signCone.rotation.x = -Math.PI / 2;
+            northSign.add(signCone);
+            northSign.position.set(0, 0.14, -4.48);
+            worldGroup.add(northSign);
+
+            // Karakterin Bastığı Kareyi Aydınlatan Zemin Işık Çerçevesi
+            stepHighlightRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.62, 0.84, 4),
+                new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+            );
+            stepHighlightRing.rotation.x = -Math.PI / 2;
+            stepHighlightRing.rotation.z = Math.PI / 4;
+            stepHighlightRing.position.set(0, 0.03, 0);
+            worldGroup.add(stepHighlightRing);
+
+            // Adanın Ön Kenarından Okyanusa Dökülen Şelale Akıntısı
+            waterfallMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.4, 1.35),
+                new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+            );
+            waterfallMesh.position.set(2.4, -0.82, 4.72);
+            worldGroup.add(waterfallMesh);
+
+            // Adanın Sol Arka Köşesinde Dönen Mini Yel Değirmeni
+            const millGroup = new THREE.Group();
+            const millTower = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.26, 0.38, 1.35, 8),
+                new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 })
+            );
+            millTower.position.y = 0.68;
+            const millRoof = new THREE.Mesh(
+                new THREE.ConeGeometry(0.36, 0.45, 8),
+                new THREE.MeshStandardMaterial({ color: 0xdc2626 })
+            );
+            millRoof.position.y = 1.55;
+            windmillBlades = new THREE.Group();
+            windmillBlades.position.set(0, 1.25, 0.32);
+            const bladeMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b });
+            const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.12, 0.04), bladeMat);
+            const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.15, 0.04), bladeMat);
+            windmillBlades.add(b1, b2);
+            millGroup.add(millTower, millRoof, windmillBlades);
+            millGroup.position.set(-4.55, -0.25, -1.2);
+            millGroup.rotation.y = 0.45;
+            worldGroup.add(millGroup);
+
+            // Arka Ufukta Yumuşak Pastel Gökkuşağı Kemeri
+            rainbowArch = new THREE.Group();
+            const rbColors = [0xfca5a5, 0xfdba74, 0xfde047, 0x86efac, 0x7dd3fc];
+            rbColors.forEach((col, idx) => {
+                const arc = new THREE.Mesh(
+                    new THREE.TorusGeometry(9.5 - idx * 0.28, 0.12, 8, 36, Math.PI),
+                    new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.32 })
+                );
+                rainbowArch.add(arc);
+            });
+            rainbowArch.position.set(0, -1.2, -13.5);
+            scene.add(rainbowArch);
+
+            // Okyanusta Yüzen Küçük Yelkenli Tekne
+            createSailboat();
+
+            // Gökyüzünde Süzülen Martılar
+            createSeagull(-3.5, 4.6, -2.5, 0);
+            createSeagull(4.2, 5.2, -3.5, 2.2);
+
+            // Havada Süzülen Sihirli Altın Işık Tozları
+            createAmbientSparkles();
+
+            // Katmanlı 3D Bulutlar
+            create3DCloud(-7.2, 5.4, -5.8);
+            create3DCloud(7.4, 6.0, -4.8);
+            create3DCloud(0.5, 6.8, -8.2);
+
+            obstaclesGroup = new THREE.Group();
+            scene.add(obstaclesGroup);
+
+            applyCharacterTheme3D();
+            buildLevel3D();
+            buildCharacter3D(selectedChar.id);
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('three-container');
+            if (!container || !renderer || !camera) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function createSailboat() {
+            sailboatGroup = new THREE.Group();
+            const hull = new THREE.Mesh(
+                new THREE.ConeGeometry(0.65, 1.7, 5),
+                new THREE.MeshStandardMaterial({ color: 0xdc2626, flatShading: true })
+            );
+            hull.rotation.x = Math.PI / 2;
+            hull.scale.set(0.85, 1, 0.55);
+
+            const mast = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.04, 0.04, 1.45, 6),
+                new THREE.MeshStandardMaterial({ color: 0x78350f })
+            );
+            mast.position.y = 0.72;
+
+            const sail = new THREE.Mesh(
+                new THREE.ConeGeometry(0.62, 1.15, 3),
+                new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true })
+            );
+            sail.position.set(0, 0.82, 0.15);
+            sail.scale.set(0.2, 1, 1);
+
+            sailboatGroup.add(hull, mast, sail);
+            sailboatGroup.position.set(-8.8, -1.32, 3.2);
+            scene.add(sailboatGroup);
+        }
+
+        function createSeagull(x, y, z, phase) {
+            const gull = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true });
+            const wL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.16), mat);
+            wL.position.x = -0.2;
+            const wR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.16), mat);
+            wR.position.x = 0.2;
+            gull.add(wL, wR);
+            gull.position.set(x, y, z);
+            scene.add(gull);
+            seagulls.push({ mesh: gull, wL, wR, baseX: x, baseY: y, baseZ: z, phase });
+        }
+
+        function createAmbientSparkles() {
+            const count = 45;
+            const geo = new THREE.BufferGeometry();
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 11;
+                positions[i * 3 + 1] = 0.4 + Math.random() * 4.5;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 11;
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: 0xfef08a,
+                size: 0.14,
+                transparent: true,
+                opacity: 0.75
+            });
+            ambientParticles = new THREE.Points(geo, mat);
+            scene.add(ambientParticles);
+        }
+
+        function spawnStepBurst(worldPos, colorHex = 0xfef08a, count = 10) {
+            for (let i = 0; i < count; i++) {
+                const p = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(0.08 + Math.random() * 0.05, 0),
+                    new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 })
+                );
+                p.position.set(worldPos.x, 0.25, worldPos.z);
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+                const speed = 0.04 + Math.random() * 0.06;
+                scene.add(p);
+                burstParticles.push({
+                    mesh: p,
+                    vx: Math.cos(angle) * speed,
+                    vy: 0.05 + Math.random() * 0.07,
+                    vz: Math.sin(angle) * speed,
+                    life: 1.0
+                });
+            }
+        }
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            const t = performance.now() * 0.003;
+
+            // Okyanus dalga ve köpük halkası efekti
+            if (oceanMesh) {
+                oceanMesh.position.y = -1.48 + Math.sin(t * 0.8) * 0.06;
+            }
+            if (foamRing) {
+                const fs = 1 + Math.sin(t * 0.9) * 0.035;
+                foamRing.scale.set(fs, fs, 1);
+                foamRing.material.opacity = 0.42 + Math.sin(t * 0.9) * 0.15;
+            }
+
+            // Okyanusta süzülen yelkenli
+            if (sailboatGroup) {
+                sailboatGroup.position.z = Math.sin(t * 0.22) * 5.2;
+                sailboatGroup.position.y = -1.34 + Math.sin(t * 1.4) * 0.05;
+                sailboatGroup.rotation.z = Math.sin(t * 1.2) * 0.06;
+                sailboatGroup.rotation.y = Math.cos(t * 0.22) >= 0 ? 0 : Math.PI;
+            }
+
+            // Gökyüzündeki martılar
+            seagulls.forEach(g => {
+                g.mesh.position.x = g.baseX + Math.sin(t * 0.45 + g.phase) * 2.4;
+                g.mesh.position.z = g.baseZ + Math.cos(t * 0.45 + g.phase) * 1.8;
+                g.mesh.position.y = g.baseY + Math.sin(t * 1.6 + g.phase) * 0.25;
+                const flap = Math.sin(t * 5.5 + g.phase) * 0.45;
+                g.wL.rotation.z = flap;
+                g.wR.rotation.z = -flap;
+            });
+
+            // Sihirli altın tozların yavaşça yükselmesi
+            if (ambientParticles) {
+                ambientParticles.rotation.y = t * 0.05;
+                ambientParticles.position.y = Math.sin(t * 0.7) * 0.18;
+            }
+
+            // Adım ve ödül toplama parçacık efektleri
+            for (let i = burstParticles.length - 1; i >= 0; i--) {
+                const bp = burstParticles[i];
+                bp.mesh.position.x += bp.vx;
+                bp.mesh.position.y += bp.vy;
+                bp.mesh.position.z += bp.vz;
+                bp.vy -= 0.003;
+                bp.life -= 0.035;
+                bp.mesh.scale.setScalar(Math.max(0.01, bp.life));
+                bp.mesh.material.opacity = Math.max(0, bp.life);
+                if (bp.life <= 0) {
+                    scene.remove(bp.mesh);
+                    burstParticles.splice(i, 1);
+                }
+            }
+
+            // Ödül ve ışık halesi animasyonu
+            if (rewardMesh && rewardMesh.visible) {
+                rewardMesh.rotation.y += 0.04;
+                rewardMesh.position.y = 0.72 + Math.sin(t * 1.5) * 0.15;
+            }
+            if (rewardRing && rewardRing.visible) {
+                const s = 1 + Math.sin(t * 2) * 0.14;
+                rewardRing.scale.set(s, s, 1);
+            }
+            if (rewardHalo && rewardHalo.visible) {
+                rewardHalo.rotation.y -= 0.02;
+            }
+            if (windmillBlades) {
+                windmillBlades.rotation.z += 0.025;
+            }
+            if (waterfallMesh) {
+                waterfallMesh.material.opacity = 0.55 + Math.sin(t * 3.5) * 0.15;
+            }
+            lanternGlowMats.forEach((mat, i) => {
+                const b = 0.88 + Math.sin(t * 3 + i) * 0.12;
+                mat.color.setRGB(b, b * 0.94, b * 0.78);
+            });
+            if (stepHighlightRing && charMeshGroup) {
+                stepHighlightRing.position.x = charMeshGroup.position.x;
+                stepHighlightRing.position.z = charMeshGroup.position.z;
+                const pulse = 1 + Math.sin(t * 3) * 0.06;
+                stepHighlightRing.scale.set(pulse, pulse, 1);
+            }
+
+            if (charMeshGroup) {
+                charMeshGroup.position.x += (targetWorldPos.x - charMeshGroup.position.x) * 0.2;
+                charMeshGroup.position.z += (targetWorldPos.z - charMeshGroup.position.z) * 0.2;
+                charMeshGroup.rotation.y += (targetRotY - charMeshGroup.rotation.y) * 0.22;
+
+                if (celebrateTimer > 0) {
+                    celebrateTimer -= 0.03;
+                    charMeshGroup.position.y = Math.abs(Math.sin(celebrateTimer * 10)) * 0.65;
+                    charMeshGroup.rotation.y += 0.22;
+                } else if (bumpTimer > 0) {
+                    bumpTimer -= 0.05;
+                    charMeshGroup.rotation.z = Math.sin(bumpTimer * 24) * 0.22;
+                } else if (isWalking) {
+                    charMeshGroup.rotation.z *= 0.8;
+                    walkCycleTime += 0.35;
+                    charMeshGroup.position.y = Math.abs(Math.sin(walkCycleTime)) * 0.24;
+                    const swing = Math.sin(walkCycleTime * 1.5) * 0.48;
+                    if (charLimbs.fl) charLimbs.fl.rotation.x = swing;
+                    if (charLimbs.br) charLimbs.br.rotation.x = swing;
+                    if (charLimbs.fr) charLimbs.fr.rotation.x = -swing;
+                    if (charLimbs.bl) charLimbs.bl.rotation.x = -swing;
+                } else {
+                    charMeshGroup.rotation.z *= 0.8;
+                    charMeshGroup.position.y += (0 - charMeshGroup.position.y) * 0.2;
+                    if (charLimbs.fl) charLimbs.fl.rotation.x *= 0.8;
+                    if (charLimbs.fr) charLimbs.fr.rotation.x *= 0.8;
+                    if (charLimbs.bl) charLimbs.bl.rotation.x *= 0.8;
+                    if (charLimbs.br) charLimbs.br.rotation.x *= 0.8;
+                    if (charLimbs.head) charLimbs.head.rotation.z = Math.sin(t * 1.2) * 0.05;
+                }
+
+                if (charLimbs.tail) charLimbs.tail.rotation.z = Math.sin(t * 3.8) * 0.38;
+                if (charLimbs.wingL) charLimbs.wingL.rotation.z = Math.sin(t * 7.5) * 0.38;
+                if (charLimbs.wingR) charLimbs.wingR.rotation.z = -Math.sin(t * 7.5) * 0.38;
+            }
+
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        function updateAdaptiveHUD(trendText = null) {
+            const diff = AdaptiveEngine.difficulty;
+            document.getElementById('mission-num').textContent = currentLevel.id;
+            document.getElementById('difficulty-badge').textContent = `Zorluk: ${diff}/10`;
+            document.getElementById('difficulty-bar').style.width = `${diff * 10}%`;
+            document.getElementById('level-goal-text').textContent = `${currentLevel.title} — ${currentLevel.goal}`;
+            document.getElementById('optimal-steps-hint').textContent = currentLevel.optimalActions;
+
+            if (trendText) {
+                document.getElementById('adaptive-desc').textContent = trendText;
+            }
+
+            const trendBadge = document.getElementById('adaptive-trend');
+            if (diff <= 3) {
+                trendBadge.textContent = 'Temel Seviye';
+                trendBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900 text-[11px]';
+            } else if (diff <= 7) {
+                trendBadge.textContent = 'Orta Seviye';
+                trendBadge.className = 'px-2 py-0.5 rounded-full bg-amber-200 text-amber-900 text-[11px]';
+            } else {
+                trendBadge.textContent = 'İleri Seviye';
+                trendBadge.className = 'px-2 py-0.5 rounded-full bg-rose-200 text-rose-900 text-[11px]';
+            }
+        }
+
+        function loadLevelObject(lvlObj, trendText = null) {
+            currentLevel = lvlObj;
+            updateAdaptiveHUD(trendText);
+            if (obstaclesGroup) buildLevel3D();
+            resetSimulation(false);
+        }
+
+        function generateNextAdaptiveLevel(manualSkip = false) {
+            if (isStepBusy) return;
+            if (manualSkip) {
+                AdaptiveEngine.missionCount++;
+            }
+            const newLvl = AdaptiveEngine.generateLevel(AdaptiveEngine.difficulty, AdaptiveEngine.missionCount);
+            AdaptiveEngine.history.push(newLvl);
+            currentHistoryIdx = AdaptiveEngine.history.length - 1;
+            loadLevelObject(newLvl);
+            showFeedback(`Yeni görev yüklendi (Zorluk ${AdaptiveEngine.difficulty}/10). Kâğıdına rotayı çiz!`, 'info');
+        }
+
+        function adaptAfterSuccess() {
+            const msg = AdaptiveEngine.recordSuccess(stepsTakenInAttempt);
+            AdaptiveEngine.missionCount++;
+            const newLvl = AdaptiveEngine.generateLevel(AdaptiveEngine.difficulty, AdaptiveEngine.missionCount);
+            AdaptiveEngine.history.push(newLvl);
+            currentHistoryIdx = AdaptiveEngine.history.length - 1;
+            loadLevelObject(newLvl, msg);
+            showFeedback(msg, 'info');
+        }
+
+        function adaptAfterFailure() {
+            const msg = AdaptiveEngine.stepDownOnFailure();
+            AdaptiveEngine.missionCount++;
+            const newLvl = AdaptiveEngine.generateLevel(AdaptiveEngine.difficulty, AdaptiveEngine.missionCount);
+            AdaptiveEngine.history.push(newLvl);
+            currentHistoryIdx = AdaptiveEngine.history.length - 1;
+            loadLevelObject(newLvl, msg);
+            showFeedback(msg, 'info');
+        }
+
+        function prevLevel() {
+            if (isStepBusy || currentHistoryIdx <= 0) return;
+            currentHistoryIdx--;
+            loadLevelObject(AdaptiveEngine.history[currentHistoryIdx]);
+            showFeedback('Önceki göreve dönüldü.', 'neutral');
+        }
+
+        function renderCharacterCards() {
+            const listEl = document.getElementById('character-list');
+            listEl.innerHTML = '';
+
+            CHARACTERS.forEach(char => {
+                const isSelected = char.id === selectedChar.id;
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.onclick = () => selectCharacter(char.id);
+                card.className = `flex items-center gap-3 p-2.5 rounded-2xl border text-left transition-all ${
+                    isSelected
+                        ? 'bg-slate-100 border-slate-400 shadow-sm scale-[1.01]'
+                        : 'bg-white/70 border-slate-200/80 hover:bg-slate-50'
+                }`;
+
+                card.innerHTML = `
+                    <div class="w-11 h-11 shrink-0 rounded-xl border ${char.color} flex items-center justify-center text-2xl">
+                        ${char.emoji}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-slate-800 text-sm truncate">${char.name}</h3>
+                            <span class="text-lg">${char.rewardEmoji}</span>
+                        </div>
+                        <p class="text-[11px] font-semibold text-slate-500 truncate">${char.role}</p>
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+        }
+
+        function selectCharacter(id) {
+            if (isStepBusy) return;
+            const found = CHARACTERS.find(c => c.id === id);
+            if (!found) return;
+            selectedChar = found;
+            document.getElementById('collect-btn-icon').textContent = selectedChar.rewardEmoji;
+            document.getElementById('collect-btn-label').textContent = `${selectedChar.rewardName} Al (Kırmızı)`;
+            AudioEngine.turn();
+            renderCharacterCards();
+            applyCharacterTheme3D();
+            buildCharacter3D(selectedChar.id);
+            buildLevel3D();
+            showFeedback(`${selectedChar.name} ile "${selectedChar.themeName}" temasına geçildi! Kâğıda ${selectedChar.rewardEmoji} sembolünü kırmızı renkle çizmeyi unutma.`, 'info');
+        }
+
+        function updateDirectionLabel() {
+            const norm = ((charDir % 360) + 360) % 360;
+            const labels = {
+                0: 'Yön: Kuzey (↑)',
+                90: 'Yön: Doğu (→)',
+                180: 'Yön: Güney (↓)',
+                270: 'Yön: Batı (←)'
+            };
+            document.getElementById('direction-indicator').textContent = labels[norm] || 'Yön: Kuzey (↑)';
+        }
+
+        function handleCommandInput(cmd) {
+            if (isStepBusy) return;
+            isStepBusy = true;
+            stepsTakenInAttempt++;
+            const ok = executeSingleStep(cmd);
+            if (ok) {
+                showMiniTick(cmd);
+            }
+            clearTimeout(walkTimer);
+            walkTimer = setTimeout(() => {
+                isWalking = false;
+                if (!rewardCollected && document.getElementById('status-overlay').classList.contains('hidden')) {
+                    isStepBusy = false;
+                }
+            }, 380);
+        }
+
+        let tickTimers = {};
+        function showMiniTick(cmd) {
+            const el = document.getElementById(`tick-${cmd}`);
+            if (!el) return;
+            el.classList.remove('hidden');
+            clearTimeout(tickTimers[cmd]);
+            tickTimers[cmd] = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 900);
+        }
+
+        function showStatusOverlay(isSuccess, title, subtitle) {
+            const overlay = document.getElementById('status-overlay');
+            const banner = document.getElementById('status-banner');
+            const titleEl = document.getElementById('status-banner-title');
+            const subEl = document.getElementById('status-banner-sub');
+            const retryBtn = document.getElementById('retry-btn');
+            const easierBtn = document.getElementById('easier-level-btn');
+            const nextBtn = document.getElementById('next-level-modal-btn');
+
+            titleEl.textContent = title;
+            subEl.textContent = subtitle;
+
+            if (isSuccess) {
+                banner.className = 'px-6 py-5 rounded-3xl border-4 border-emerald-300 bg-emerald-600/95 text-white shadow-2xl text-center max-w-md';
+                retryBtn.classList.add('hidden');
+                easierBtn.classList.add('hidden');
+                nextBtn.classList.remove('hidden');
+            } else {
+                banner.className = 'px-6 py-5 rounded-3xl border-4 border-rose-300 bg-rose-600/95 text-white shadow-2xl text-center max-w-md';
+                retryBtn.classList.remove('hidden');
+                easierBtn.classList.remove('hidden');
+                nextBtn.classList.add('hidden');
+            }
+
+            overlay.classList.remove('hidden');
+        }
+
+        function hideStatusOverlay() {
+            const overlay = document.getElementById('status-overlay');
+            if (overlay) overlay.classList.add('hidden');
+            document.getElementById('retry-btn')?.classList.add('hidden');
+            document.getElementById('easier-level-btn')?.classList.add('hidden');
+            document.getElementById('next-level-modal-btn')?.classList.add('hidden');
+        }
+
+        function executeSingleStep(cmd) {
+            const normalizedDir = ((charDir % 360) + 360) % 360;
+
+            if (cmd === 'RIGHT') {
+                charDir += 90;
+                targetRotY -= Math.PI / 2;
+                isWalking = true;
+                AudioEngine.turn();
+                updateDirectionLabel();
+                showFeedback('↻ Sağa dönüldü.', 'info');
+                return true;
+            }
+            if (cmd === 'LEFT') {
+                charDir -= 90;
+                targetRotY += Math.PI / 2;
+                isWalking = true;
+                AudioEngine.turn();
+                updateDirectionLabel();
+                showFeedback('↺ Sola dönüldü.', 'info');
+                return true;
+            }
+            if (cmd === 'MOVE') {
+                let nextR = charPos.r;
+                let nextC = charPos.c;
+
+                if (normalizedDir === 0) nextR -= 1;
+                else if (normalizedDir === 90) nextC += 1;
+                else if (normalizedDir === 180) nextR += 1;
+                else if (normalizedDir === 270) nextC -= 1;
+
+                if (nextR < 0 || nextR > 3 || nextC < 0 || nextC > 3) {
+                    AdaptiveEngine.recordFailure();
+                    AudioEngine.error();
+                    triggerErrorShake();
+                    showStatusOverlay(false, '❌ BAŞARISIZ, TEKRAR DENE!', 'Ada sınırına çarptın. İstersen aynı haritayı tekrar dene veya seviyene uygun daha kolay bir haritaya geç.');
+                    showFeedback('💥 Başarısız! Ada sınırına geldi, tekrar dene!', 'error');
+                    return false;
+                }
+
+                const hitObs = currentLevel.obstacles.some(o => o.r === nextR && o.c === nextC);
+                if (hitObs) {
+                    AdaptiveEngine.recordFailure();
+                    AudioEngine.error();
+                    triggerErrorShake();
+                    showStatusOverlay(false, '❌ BAŞARISIZ, TEKRAR DENE!', 'Engele çarptın! Tekrar deneyebilir veya seviyene uygun yeni harita isteyebilirsin.');
+                    showFeedback('🪨 Başarısız! Engele çarptı, tekrar dene!', 'error');
+                    return false;
+                }
+
+                charPos = { r: nextR, c: nextC };
+                targetWorldPos.copy(gridToWorld(charPos.r, charPos.c));
+                spawnStepBurst(targetWorldPos, 0xffffff, 8);
+                isWalking = true;
+                AudioEngine.step();
+                showFeedback(`↑ İlerledi: (${charPos.r}, ${charPos.c})`, 'info');
+                return true;
+            }
+            if (cmd === 'COLLECT') {
+                if (charPos.r === currentLevel.reward.r && charPos.c === currentLevel.reward.c && !rewardCollected) {
+                    rewardCollected = true;
+                    isStepBusy = true;
+                    celebrateTimer = 1.6;
+                    spawnStepBurst(targetWorldPos, 0xfacc15, 22);
+                    if (rewardMesh) rewardMesh.visible = false;
+                    if (rewardRing) rewardRing.visible = false;
+                    if (rewardHalo) rewardHalo.visible = false;
+                    const earned = currentLevel.difficulty * 50 + 50;
+                    score += earned;
+                    document.getElementById('score-val').textContent = score;
+                    updateStars();
+                    AudioEngine.win();
+                    showStatusOverlay(
+                        true,
+                        '🎉 GÖREV BAŞARILI!',
+                        `${selectedChar.name} ${selectedChar.rewardName.toLowerCase()} ${stepsTakenInAttempt} adımda topladı! (+${earned} Puan) — Sistem bir sonraki görevi seviyene göre hazırladı.`
+                    );
+                    showFeedback(`🎉 GÖREV TAMAMLANDI! (+${earned} Puan)`, 'success');
+                    return true;
+                } else {
+                    AdaptiveEngine.recordFailure();
+                    AudioEngine.error();
+                    triggerErrorShake();
+                    showStatusOverlay(false, '❌ BAŞARISIZ, TEKRAR DENE!', `Bu karede toplanacak ${selectedChar.rewardName.toLowerCase()} yok!`);
+                    showFeedback(`⚠️ Başarısız! Bu karede ${selectedChar.rewardName.toLowerCase()} yok, tekrar dene!`, 'error');
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function triggerErrorShake() {
+            const frame = document.getElementById('stage-frame');
+            frame.classList.remove('animate-shake');
+            void frame.offsetWidth;
+            frame.classList.add('animate-shake');
+
+            bumpTimer = 1.0;
+            spawnStepBurst(targetWorldPos, 0xf43f5e, 14);
+            clearTimeout(walkTimer);
+            isWalking = false;
+            isStepBusy = true;
+        }
+
+        function updateStars() {
+            if (score >= 100) document.getElementById('star-1').classList.remove('opacity-30');
+            if (score >= 300) document.getElementById('star-2').classList.remove('opacity-30');
+            if (score >= 600) document.getElementById('star-3').classList.remove('opacity-30');
+        }
+
+        function resetSimulation(showMsg = true) {
+            charPos = { r: currentLevel.start.r, c: currentLevel.start.c };
+            charDir = currentLevel.start.dir;
+            rewardCollected = false;
+            isWalking = false;
+            isStepBusy = false;
+            stepsTakenInAttempt = 0;
+            hideStatusOverlay();
+
+            if (rewardMesh) rewardMesh.visible = true;
+            if (rewardRing) rewardRing.visible = true;
+            if (rewardHalo) rewardHalo.visible = true;
+            if (charMeshGroup) {
+                const startW = gridToWorld(charPos.r, charPos.c);
+                charMeshGroup.position.copy(startW);
+                targetWorldPos.copy(startW);
+                targetRotY = -THREE.MathUtils.degToRad(charDir);
+                charMeshGroup.rotation.y = targetRotY;
+            }
+
+            updateDirectionLabel();
+            if (showMsg) {
+                showFeedback('Karakter başlangıç karesine döndü. Aşağıdaki sembollerle yönlendirebilirsin!', 'neutral');
+            }
+        }
+
+        function showFeedback(message, type) {
+            const box = document.getElementById('feedback-box');
+            box.textContent = message;
+            box.className = 'mt-3 p-2.5 rounded-2xl border-2 text-center text-sm font-extrabold shadow-md transition-all ';
+
+            if (type === 'error') {
+                box.className += 'bg-rose-50 border-rose-400 text-rose-700';
+            } else if (type === 'success') {
+                box.className += 'bg-amber-100 border-amber-400 text-amber-900';
+            } else if (type === 'info') {
+                box.className += 'bg-sky-50 border-sky-300 text-sky-800';
+            } else {
+                box.className += 'bg-white border-sky-200 text-slate-700';
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                handleCommandInput('MOVE');
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                handleCommandInput('LEFT');
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                handleCommandInput('RIGHT');
+            } else if (e.key === ' ') {
+                e.preventDefault();
+                handleCommandInput('COLLECT');
+            } else if (e.key === 'r' || e.key === 'R') {
+                e.preventDefault();
+                resetSimulation();
+            }
+        });
+
+        window.onload = function () {
+            const initialLvl = AdaptiveEngine.generateLevel(1, 1);
+            AdaptiveEngine.history.push(initialLvl);
+            currentHistoryIdx = 0;
+            currentLevel = initialLvl;
+            updateAdaptiveHUD();
+            renderCharacterCards();
+            initThreeScene();
+            animate3D();
+        };
+    </script>
+</body>
+</html>
